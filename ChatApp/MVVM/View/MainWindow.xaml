@@ -1,0 +1,241 @@
+﻿<Window x:Class="ChatApp.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:local="clr-namespace:ChatApp"
+        xmlns:vm="clr-namespace:ChatClient.MVVM.ViewModel"
+        xmlns:converters="clr-namespace:ChatClient.MVVM.View.Converters"
+        xmlns:model="clr-namespace:ChatClient.MVVM.Model"
+        mc:Ignorable="d"
+        Title="Мессенджер" 
+        Height="474" Width="816"
+        MinWidth="400" MinHeight="300"
+        Background="#FF262957">
+
+    <Window.DataContext>
+        <vm:MainViewModel/>
+    </Window.DataContext>
+
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
+        <converters:MessageAlignmentConverter x:Key="MessageAlignmentConverter"/>
+        <converters:MessageBackgroundConverter x:Key="MessageBackgroundConverter"/>
+        <converters:MessageForegroundConverter x:Key="MessageForegroundConverter"/>
+        <converters:UsernameColorConverter x:Key="UsernameColorConverter"/>
+
+        <!-- Конвертер для отображения статуса чата -->
+        <converters:PrivateModeTextConverter x:Key="PrivateModeTextConverter"/>
+        <converters:SendButtonTextConverter x:Key="SendButtonTextConverter"/>
+
+        <!-- Шаблон для сообщений -->
+        <DataTemplate x:Key="MessageTemplate" DataType="model:ChatMessage">
+            <Border CornerRadius="10" 
+                    Margin="5,2"
+                    Padding="8,5"
+                    MaxWidth="400"
+                    HorizontalAlignment="{Binding IsOwnMessage, Converter={StaticResource MessageAlignmentConverter}}"
+                    Background="{Binding IsOwnMessage, Converter={StaticResource MessageBackgroundConverter}}">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{Binding DisplayUsername}" 
+                                   FontWeight="Bold"
+                                   FontSize="11"
+                                   Foreground="{Binding IsOwnMessage, Converter={StaticResource UsernameColorConverter}}"
+                                   Margin="0,0,10,0"/>
+                        <TextBlock Text="{Binding FormattedTime}" 
+                                   FontSize="10"
+                                   Foreground="#888888"/>
+                    </StackPanel>
+                    <TextBlock Text="{Binding Text}" 
+                               TextWrapping="Wrap"
+                               Foreground="{Binding IsOwnMessage, Converter={StaticResource MessageForegroundConverter}}"
+                               Margin="0,2,0,0"/>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
+        <Style x:Key="EmojiButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="45"/>
+            <Setter Property="Height" Value="55"/>
+            <Setter Property="FontSize" Value="24"/>
+            <Setter Property="Background" Value="#FF3A3D6B"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Margin" Value="0,0,5,0"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#FF4A4D7B"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="EmojiPopupStyle" TargetType="Popup">
+            <Setter Property="Placement" Value="Top"/>
+            <Setter Property="AllowsTransparency" Value="True"/>
+            <Setter Property="StaysOpen" Value="False"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="200"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Левая панель -->
+        <DockPanel Grid.Column="0">
+            <TextBox Height="25"
+             DockPanel.Dock="Top"
+             Text="{Binding Username, UpdateSourceTrigger=PropertyChanged}"
+             IsEnabled="{Binding IsUsernameEnabled}"
+             Margin="5"/>
+
+            <Button Height="25"
+            DockPanel.Dock="Top"
+            Content="Подключиться"
+            Command="{Binding ConnectToServerCommand}"
+            Margin="5,0,5,5"/>
+
+            <Button Height="25"
+            DockPanel.Dock="Top"
+            Content="Общий чат"
+            Command="{Binding SwitchToPublicChatCommand}"
+            IsEnabled="{Binding IsConnected}"
+            Margin="5,0,5,5"
+            Background="#FF3A3D6B"
+            Foreground="White"/>
+
+            <TextBlock Text="Пользователи онлайн:" 
+               DockPanel.Dock="Top"
+               Margin="5,5,5,2" 
+               FontWeight="Bold"
+               Foreground="White"/>
+
+            <!-- ListView теперь будет занимать всё оставшееся пространство -->
+            <ListView ItemsSource="{Binding Users}"
+              SelectedItem="{Binding SelectedUser}"
+              VerticalAlignment="Stretch">
+                <ListView.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding Username}"/>
+                        </StackPanel>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+        </DockPanel>
+
+        <!-- Правая панель -->
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- Список сообщений -->
+            <ListView Grid.Row="0" 
+                      ItemsSource="{Binding CurrentMessages}"
+                      ItemTemplate="{StaticResource MessageTemplate}"
+                      Margin="5" 
+                      Language="ru-RU"/>
+
+            <!-- Панель ввода сообщения -->
+            <Grid Grid.Row="1" Margin="5">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Кнопка эмодзи -->
+                <Button x:Name="EmojiButton"
+                        Grid.Column="0"
+                        Style="{StaticResource EmojiButtonStyle}"
+                        Content="😊"
+                        Click="EmojiButton_Click"
+                        IsEnabled="{Binding IsConnected}" 
+                        Height="55" 
+                        Margin="0,0,5,0" 
+                        VerticalAlignment="Top"/>
+
+                <!-- Поле ввода сообщения -->
+                <TextBox Grid.Column="1"
+                         Height="55"
+                         VerticalContentAlignment="Center" 
+                         x:Name="MessageTextBox"
+                         TextChanged="TextBox_TextChanged"
+                         Text="{Binding Message, UpdateSourceTrigger=PropertyChanged}"
+                         Margin="0,0,5,0"
+                         Language="ru-RU"
+                         IsEnabled="{Binding IsConnected}">
+                    <TextBox.InputBindings>
+                        <KeyBinding Key="Enter" Command="{Binding SendCurrentCommand}"/>
+                        <KeyBinding Key="Return" Command="{Binding SendCurrentCommand}"/>
+                    </TextBox.InputBindings>
+                </TextBox>
+
+                <!-- Кнопка отправки -->
+                <Button Grid.Column="2"
+                        Width="100"
+                        Height="55"
+                        Content="{Binding SendButtonText}"
+                        Command="{Binding SendCurrentCommand}"
+                        IsEnabled="{Binding IsConnected}"
+                        Background="#FF3A3D6B"
+                        Foreground="White"
+                        BorderThickness="0"/>
+            </Grid>
+
+            <!-- Панель эмодзи -->
+            <Popup x:Name="EmojiPopup"
+                   PlacementTarget="{Binding ElementName=EmojiButton}"
+                   Placement="Top"
+                   AllowsTransparency="True"
+                   StaysOpen="False">
+                <Border Background="#3770A1" 
+                        BorderBrush="#FF3A3D6B" 
+                        BorderThickness="1" 
+                        CornerRadius="8"
+                        Padding="8">
+                    <Border.Effect>
+                        <DropShadowEffect BlurRadius="10" ShadowDepth="2" Opacity="0.3"/>
+                    </Border.Effect>
+                    <ScrollViewer MaxHeight="300" VerticalScrollBarVisibility="Auto">
+                        <WrapPanel>
+                            <ItemsControl ItemsSource="{Binding Emojis}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Content="{Binding}" 
+                                                FontSize="16"
+                                                Width="26"
+                                                Height="26"
+                                                Margin="2"
+                                                Background="Transparent"
+                                                BorderThickness="0"
+                                                Cursor="Hand"
+                                                Click="EmojiItem_Click">
+                                            <Button.ToolTip>
+                                                <TextBlock Text="{Binding}" FontSize="12"/>
+                                            </Button.ToolTip>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </WrapPanel>
+                    </ScrollViewer>
+                </Border>
+            </Popup>
+        </Grid>
+    </Grid>
+</Window>
